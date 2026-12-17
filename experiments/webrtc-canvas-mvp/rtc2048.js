@@ -4,12 +4,36 @@
 window.createDriver = async function (board, palette, onAction, onError) {
   const response = await fetch("device");
   if (!response.ok) throw Error("设备查询失败");
-  const device = (await response.json()).name.replace(/^NVIDIA GeForce /, "");
+  const info = await response.json();
+  const device = info.name.replace(/^NVIDIA GeForce /, "");
   const streamCanvas = document.createElement("canvas");
   streamCanvas.width = 640;
   streamCanvas.height = 664;
   const ctx = streamCanvas.getContext("2d", {alpha: false});
   let current, rev = 0;
+  let telemetry, statsOwner;
+  if (info.vlm) {
+    document.querySelector(".identity h2").textContent = info.vlm;
+    telemetry = document.createElement("div");
+    telemetry.className = "telemetry";
+    document.querySelector(".history").after(telemetry);
+    telemetry.textContent = "连续 KV · 等待首帧";
+  }
+
+  async function stats(session, final = false) {
+    if (!telemetry || !session.id || (!final && session.querying)) return;
+    session.querying = true;
+    try {
+      const r = await fetch("/stats/" + session.id + "?brief=1", {cache: "no-store"});
+      if (!r.ok) return;
+      const {model} = await r.json();
+      if (model && session === statsOwner && (final || current === session) && model.inferences) {
+        telemetry.textContent = "KV " + model.cache_tokens + " 词元 · " +
+          model.inferences + " 次推理 · " + Math.round(model.last_ms) + " ms";
+      }
+    } catch { /* 统计请求失败不影响动作通道 */ }
+    finally { session.querying = false; }
+  }
 
   function draw() {
     ctx.drawImage(board, 0, 0);
@@ -24,9 +48,11 @@ window.createDriver = async function (board, palette, onAction, onError) {
     if (!session) return;
     if (session === current) current = null;
     clearInterval(session.timer);
+    clearInterval(session.statsTimer);
     session.stream.getTracks().forEach(t => t.stop());
     session.pc.close();
     if (session.id) {
+      stats(session, true);
       fetch("/end/" + session.id, {method: "POST", keepalive: true}).catch(() => {});
       session.id = null;
     }
@@ -37,7 +63,8 @@ window.createDriver = async function (board, palette, onAction, onError) {
     draw();
     const pc = new RTCPeerConnection({iceServers: []});
     const stream = streamCanvas.captureStream(20);
-    const session = current = {pc, stream, timer: setInterval(draw, 50)};
+    const session = statsOwner = current = {pc, stream, timer: setInterval(draw, 50)};
+    if (telemetry) telemetry.textContent = "连续 KV · 等待首帧";
     const channel = pc.createDataChannel("actions", {ordered: true});
     channel.onmessage = ({data}) => {
       if (session !== current || !rev) return;
@@ -74,10 +101,16 @@ window.createDriver = async function (board, palette, onAction, onError) {
       await wait();
     }
     if (channel.readyState !== "open") throw Error("WebRTC 连接超时");
+    if (telemetry) session.statsTimer = setInterval(() => stats(session), 700);
   }
 
   return {
     label: "WebRTC · " + device,
+    vlm: info.vlm,
+    clearStats() {
+      statsOwner = null;
+      if (telemetry) telemetry.textContent = "连续 KV · 等待首帧";
+    },
     start, close,
     observe(value) {
       rev = value;

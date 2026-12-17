@@ -71,6 +71,9 @@ h2 { font-size:1.25rem; font-weight:850; line-height:1.35 }
 #history span:empty:after { content:""; width:7px; height:2px; background:#91a6b6 }
 #history span:last-child:not(:empty) { background:#97f0d6 }
 #error { color:#a52c31; font-size:.875rem; margin-top:14px }
+.telemetry { border-top:1px solid #cee1e8; margin-top:14px; padding-top:12px; text-align:center; color:#36576b; font-size:.875rem; font-variant-numeric:tabular-nums }
+.identity:has(~ .telemetry) h2 { font-size:1.075rem }
+.identity:has(~ .telemetry) { gap:9px }
 .arena { grid-area:1/2/3/3; min-width:0 }
 .scores { gap:clamp(18px,3vw,46px); margin:0 3px 15px }
 .stat { position:relative; min-width:19% }

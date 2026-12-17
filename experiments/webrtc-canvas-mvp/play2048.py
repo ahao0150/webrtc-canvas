@@ -12,7 +12,7 @@ ASSETS = {"index.html": "2048.html", **{f: f for f in (
 
 def game_action(action):
     from agent import Key
-    from vision2048 import KEYS
+    from protocol2048 import KEYS
     if (isinstance(action, Key) and type(action.rev) is int
             and 1 <= action.rev <= 65535 and action.key in KEYS):
         return dict(type="key", rev=action.rev, key=action.key)
@@ -26,12 +26,18 @@ def export(folder):
         shutil.copyfile(ROOT / src, folder / dest)
 
 
-def run(port):
+def run(port, vlm=False, allow_repeat=False):
     from aiohttp import web
     from server import app, offer
-    from vision2048 import GameAgent, Policy
-
-    policy = Policy()
+    if vlm:
+        from continuous_vlm import VisionModel
+        from vlm2048 import VLMPlayer
+        policy = VisionModel(ROOT.parents[1] / ".runtime" / "Qwen3-VL-2B-Instruct")
+        factory = partial(VLMPlayer, policy, allow_repeat=allow_repeat)
+    else:
+        from vision2048 import GameAgent, Policy
+        policy = Policy()
+        factory = partial(GameAgent, policy)
     server = app()
     assets = {**ASSETS, "": "2048.html", "driver2048.js": "rtc2048.js"}
 
@@ -42,7 +48,7 @@ def run(port):
         return web.FileResponse(ROOT / name, headers={"Cache-Control": "no-cache"})
 
     async def device(req):
-        return web.json_response({"name": policy.name})
+        return web.json_response({"name": policy.name, "vlm": "Qwen3-VL-2B" if vlm else None})
 
     async def redirect(req):
         raise web.HTTPFound("/2048/")
@@ -51,19 +57,25 @@ def run(port):
         web.get("/2048", redirect),
         web.get("/2048/", static),
         web.get("/2048/device", device),
-        web.post("/2048/offer", partial(offer, factory=partial(GameAgent, policy), validator=game_action)),
+        web.post("/2048/offer", partial(offer, factory=factory, validator=game_action,
+                                        max_sessions=2 if vlm else 8)),
         web.get("/2048/{file}", static),
     ])
-    print(f"2048  http://127.0.0.1:{port}/2048/  {policy.name}", flush=True)
+    print(f"2048  http://127.0.0.1:{port}/2048/  {policy.name}  {factory.func.__name__}", flush=True)
     web.run_app(server, host="127.0.0.1", port=port)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--port", type=int, default=8765)
-    parser.add_argument("--export", type=Path)
+    parser.add_argument("--port", type=int)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--export", type=Path)
+    mode.add_argument("--vlm", action="store_true", help="Qwen3-VL 本地连续 KV，默认端口 8766")
+    parser.add_argument("--allow-repeat", action="store_true", help="对照实验，始终保留全部四个模型候选动作")
     args = parser.parse_args()
+    if args.allow_repeat and not args.vlm:
+        parser.error("--allow-repeat 需配合 --vlm")
     if args.export:
         export(args.export)
     else:
-        run(args.port)
+        run(args.port or (8766 if args.vlm else 8765), args.vlm, args.allow_repeat)

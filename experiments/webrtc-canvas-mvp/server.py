@@ -118,6 +118,7 @@ class Session:
             for task in pending:
                 task.cancel()
             await asyncio.gather(*pending, return_exceptions=True)
+            self.agent = None  # 断开后立即释放会话的 KV 引用
             await self.pc.close()
 
 def validate_action(action):
@@ -132,7 +133,7 @@ def validate_action(action):
 async def index(req):
     return web.FileResponse(ROOT/"index.html")
 
-async def offer(req, *, factory=None, validator=None):
+async def offer(req, *, factory=None, validator=None, max_sessions=8):
     if req.headers.get("Origin") != "http://"+req.host:
         raise web.HTTPForbidden()
     b = await req.json()
@@ -141,7 +142,7 @@ async def offer(req, *, factory=None, validator=None):
     ms = b.get("batch",40)
     if ms not in (40,80,160) or b.get("type")!="offer":
         raise web.HTTPBadRequest()
-    if len(req.app["sessions"]) >= 8:
+    if len(req.app["sessions"]) >= max_sessions:
         raise web.HTTPServiceUnavailable()
     s = Session(ms,850,factory is None and b.get("injectTest") is True,
                 factory or req.app["factory"],validator)
@@ -183,6 +184,8 @@ async def stats(req):
     data = snapshot(s) if s else dict(req.app["recent"]).get(sid)
     if data is None:
         raise web.HTTPNotFound()
+    if req.query.get("brief") == "1" and "model" in data:
+        return web.json_response({"model":{k:v for k,v in data["model"].items() if k != "trace"}})
     return web.json_response(data)
 
 async def end(req):

@@ -8,7 +8,7 @@
   const palette = await (await fetch("palette2048.json")).json();
   const ink = "#142e49";
   let game, driver, best = 0, over = false, active = false, epoch = 0;
-  let speed = 480, rev = 0, pending = 0, timeout, next, animation, started;
+  let speed = 480, rev = 0, pending = 0, timeout, next, animation, started, stalled = 0;
   const history = [];
   try { best = Number(localStorage.getItem("best2048")) || 0; } catch {}
 
@@ -131,7 +131,7 @@
     if (rev === 65535) return stop();
     started = performance.now();
     pending = ++rev;
-    timeout = setTimeout(() => error("未收到模型动作，请检查连接后重试"), 10000);
+    timeout = setTimeout(() => error("未收到模型动作，请检查连接后重试"), driver.vlm ? 45000 : 10000);
     driver.observe(rev);
   }
 
@@ -142,9 +142,21 @@
     const prev = game;
     game = Board2048.move(prev, key, Math.random, trace);
     if (prev === game) {
-      if (automatic) next = setTimeout(observe, 50);
+      if (automatic) {
+        if (++stalled >= 12) {
+          stop();
+          $("error").textContent = "模型连续 12 次没能移动方块。可手动走一步后继续。";
+          $("error").hidden = false;
+          return;
+        }
+        $("status").textContent = "重试中";
+        next = setTimeout(observe, 50);
+      }
       return;
     }
+    stalled = 0;
+    if (automatic) $("status").textContent = "运行中";
+    else $("error").hidden = true;
     cancelAnimationFrame(animation);
     history.push(icons[key]);
     if (history.length > 5) history.shift();
@@ -175,6 +187,7 @@
     history.length = 0;
     $("over").hidden = $("error").hidden = true;
     stop("待命");
+    driver?.clearStats?.();
     update();
   }
 
@@ -186,7 +199,7 @@
     cancelAnimationFrame(animation);
     render();
     const session = ++epoch;
-    rev = 0;
+    rev = stalled = 0;
     active = true;
     $("error").hidden = true;
     $("action").textContent = "暂停模型";
