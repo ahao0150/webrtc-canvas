@@ -60,6 +60,9 @@ class GameAgent:
         self.attempt = 0
         self.metrics = dict(device=policy.name, backend=policy.device.type, inferences=0)
 
+    def same_board(self, board):
+        return board == self.board
+
     async def decide(self, batch: Batch) -> Key | None:
         frame = next((e.frame for e in reversed(batch.events) if e.kind == "video"), None)
         rev = revision(frame) if frame is not None else 0
@@ -75,7 +78,7 @@ class GameAgent:
         self.metrics["last_ms"] = round((time.perf_counter() - start) * 1000, 2)
         board, order = result
         # 新序号的画面仍相同意味着上次方向无法移动。依次尝试模型的下一选择。
-        self.attempt = (self.attempt + 1) % 4 if board == self.board else 0
+        self.attempt = (self.attempt + 1) % 4 if self.same_board(board) else 0
         self.board = board
         self.last = Key(rev, KEYS[order[self.attempt]])
         return self.last

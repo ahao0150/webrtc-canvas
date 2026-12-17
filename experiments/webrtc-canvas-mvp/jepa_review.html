@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2048 · JEPA 逐帧标注</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f2f5f8;color:#152e45;font:15px/1.5 "Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1220px;margin:auto;padding:26px 32px}
+header,nav,footer,.between{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1,h2,p{margin:0}
+h1{font-size:27px;letter-spacing:-.6px}
+h1 b{color:#007b70}
+button,select{background:white;font:inherit;color:inherit;border:1px solid #c8d3dc;border-radius:8px;padding:7px 13px;cursor:pointer}
+button:hover,select:hover{border-color:#007b70;color:#007b70}
+button:disabled{opacity:.4;cursor:default}
+input{flex:1;min-width:96px;accent-color:#007b70;cursor:pointer}
+nav{margin:16px 0 19px;color:#485f72;font-size:14px}
+output{font:600 15px Consolas,monospace}
+article{border-radius:18px;background:white;border:1px solid #d9e2e9;overflow:hidden}
+.status{background:#112e45;color:#e8f4ff;padding:15px 24px;font-size:16px}
+.status b{color:#8ae5d5;font-size:19px}
+.columns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;padding:21px 24px}
+h2{font-size:17px;font-weight:700}
+h2 span{font:600 14px Consolas;color:#087a71;margin-right:10px}
+section p{font-size:14px;color:#506779;margin:5px 0 12px}
+.board{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden}
+img{width:100%;display:block}
+.overlay{position:absolute;inset:0;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr)}
+.overlay div{position:relative;cursor:crosshair;border:3px solid transparent;border-radius:10px}
+.overlay div:hover{border-color:#fff;box-shadow:inset 0 0 0 3px #0a857a}
+.overlay .spawn{border-color:#ffb632;box-shadow:inset 0 0 0 2px #67400b}
+.overlay .wrong{border-color:#db3d54}
+.overlay .selected{border-color:#26cfae}
+.overlay i{position:absolute;bottom:0;right:0;background:#ffb632;font:600 12px "Microsoft YaHei";border-radius:5px 0 5px 0;padding:1px 5px;color:#322409}
+#forecast{background:#e3ebf1;border:2px solid #d3dfe8}
+#forecast div{display:grid;place-items:center;background:#f7fafb;margin:2px;font:bold clamp(20px,2.6vw,32px) Arial}
+#forecast .filled{background:#cdece6;color:#085b58}
+#forecast .wrong{background:#ffe4e9;color:#b32743}
+.wrong i{background:#b32743;color:white}
+.detail{padding:17px 24px 20px;border-top:1px solid #e2e8ee;background:#fcfdfe}
+#note{font-size:15px;color:#36516a}
+#note.error{color:#b32743;font-weight:bold}
+#bars{display:grid;gap:12px;grid-template-columns:repeat(4,1fr);margin-top:14px}
+.bar{background:#e3ebf2;border-radius:3px;height:7px;margin-top:6px;overflow:hidden}
+.bar div{height:100%;background:#8ba2b7}
+.top{color:#007b70;font-weight:bold}
+.top .bar div{background:#008579}
+footer{color:#4d6275;font-size:13px;margin-top:14px}
+.vector{display:flex;gap:2px;align-items:center}
+.vector b{margin-right:6px}
+.vector span{width:15px;height:19px;border-radius:2px}
+@media(max-width:830px){
+ main{padding:16px} .columns{grid-template-columns:1fr;padding:16px;gap:18px}
+ .status,.detail{padding:14px} #bars{grid-template-columns:repeat(2,1fr)}
+ .vector span{width:10px} #forecast div{font-size:28px}
+}
+</style>
+<main>
+  <header>
+    <h1>2048 <b>· JEPA</b>　逐帧标注</h1>
+    <div class="between">
+      <select id="source" aria-label="旧模型轨迹"><option value="old">旧专用模型</option><option value="qwen">Qwen3-VL 回放</option></select>
+      <button id="errors">下一处预测错误</button>
+      <button id="invalid">下一次无效动作</button>
+    </div>
+  </header>
+  <nav>
+    <button id="prev">← 上一帧</button>
+    <input type="range" min="1" id="scrub" aria-label="决策号">
+    <output id="counter"></output>
+    <button id="next">下一帧 →</button>
+  </nav>
+  <article>
+    <div class="between status"><span id="state"></span><b id="action"></b><span id="result"></span></div>
+    <div class="columns">
+      <section>
+        <h2><span>01</span>决策前 · 原始画布</h2>
+        <p id="beforeText"></p>
+        <div class="board"><img id="before" alt="旧模型动作前截图"><div class="overlay" id="choose"></div></div>
+      </section>
+      <section>
+        <h2><span>02</span>JEPA 预测 · 合并后</h2>
+        <p id="readout"></p>
+        <div class="board"><div class="overlay" id="forecast"></div></div>
+      </section>
+      <section>
+        <h2><span>03</span>执行后 · 原始画布</h2>
+        <p id="spawnText"></p>
+        <div class="board"><img id="after" alt="旧模型动作后截图"><div class="overlay" id="marks"></div></div>
+      </section>
+    </div>
+    <div class="detail">
+      <div class="between"><h2 id="suggest"></h2><span id="note"></span></div>
+      <div id="bars"></div>
+    </div>
+  </article>
+  <footer>
+    <span id="location"></span>
+    <div class="vector" id="z"></div><div class="vector" id="future"></div>
+    <span>蓝为负，红为正 · 悬停可读数值</span>
+  </footer>
+</main>
+<script>
+const data = /* RECORDS */ null;
+if (!data) {
+  document.querySelector("main").innerHTML = "<h1>2048 · JEPA 逐帧标注</h1><p>这是标注页模板。运行 annotate_jepa.py 后，请打开 <a href='../../.runtime/jepa/review.html'>已生成的逐帧标注页</a>。</p>";
+} else {
+const $ = id => document.getElementById(id);
+const keys = ["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"];
+const labels = ["← 左","→ 右","↑ 上","↓ 下"];
+const label = k => labels[keys.indexOf(k)];
+const coord = i => "第 " + (1 + (i >> 2)) + " 行 " + (1 + i % 4) + " 列";
+const rows = () => data[$("source").value];
+let index = 0;
+function vector(id, title, values) {
+  $(id).innerHTML = "<b>" + title + "</b>" + values.map((v,i) =>
+    '<span title="维度 ' + (i+1) + '　' + v + '" style="background:rgba(' +
+    (v<0 ? "28,94,178," : "210,71,52,") + Math.min(1,.07+Math.abs(v)/2) + ')"></span>').join("");
+}
+function inspect(i) {
+  const r = rows()[index];
+  $("location").textContent = "点选格子 · " + coord(i) + " · 16 维";
+  vector("z","当前",r.z[i]);
+  vector("future","预测",r.next_z[i]);
+  [...$("choose").children].forEach((el,j) => el.classList.toggle("selected",j===i));
+}
+function show(n) {
+  const list = rows();
+  index = Math.min(list.length-1,Math.max(0,n));
+  const r = list[index], pred = r.predictions[keys.indexOf(r.key)];
+  $("scrub").max = list.length;
+  $("scrub").value = r.rev;
+  $("counter").textContent = r.rev + " / " + list.length;
+  $("prev").disabled = !index;
+  $("next").disabled = index === list.length-1;
+  $("state").textContent = "种子 " + r.seed + "　 /　已走 " + r.moves + " 步";
+  $("action").textContent = "实际动作　" + label(r.key) + (r.valid ? "" : "（无效）");
+  $("result").textContent = r.score + " 分　+ " + r.gain + "　→　" + (r.score+r.gain) + " 分";
+  $("beforeText").textContent = "640 × 640 像素　·　最大方块 " + Math.max(...r.cells);
+  $("readout").textContent = "按实际动作读出　·　" + r.correct_cells + " / 16 格正确";
+  $("spawnText").textContent = r.valid ? "新生 " + r.next_cells[r.spawn[0]] + "　·　" + coord(r.spawn[0]) : "棋盘未变，无新生方块";
+  $("before").src = $("source").value + "/" + r.frame;
+  $("after").src = $("source").value + "/" + r.next_frame;
+  for (const layer of ["choose","forecast","marks"]) $(layer).replaceChildren();
+  const errors = [];
+  pred.forEach((v,i) => {
+    const expected = r.after_slide[i], wrong = v !== expected;
+    const tag = document.createElement("div"), num = document.createElement("div");
+    num.textContent = v || "";
+    if (v) num.className = "filled";
+    if (wrong) {
+      num.className = "wrong";
+      num.innerHTML += "<i>实际 " + (expected || "空") + "</i>";
+      errors.push(coord(i) + "误读为 " + (v || "空") + "，实际为 " + (expected || "空"));
+    }
+    if (r.spawn.includes(i)) { tag.className = "spawn"; tag.innerHTML = "<i>新生</i>"; }
+    $("choose").appendChild(document.createElement("div"));
+    $("forecast").appendChild(num);
+    $("marks").appendChild(tag);
+  });
+  $("suggest").textContent = "JEPA 首选　" + label(r.jepa) + (r.jepa === r.key ? "　·　与原动作一致" : "　·　与原动作不同");
+  $("note").className = errors.length ? "error" : "";
+  $("note").textContent = errors.join("，") || "整盘预测正确，随机落子不计入目标";
+  $("bars").innerHTML = r.probabilities.map((p,i) => '<div class="' + (keys[i]===r.jepa ? "top" : "") +
+    '">' + labels[i] + "　" + (p*100).toFixed(1) + '%<div class="bar"><div style="width:' + p*100 + '%"></div></div></div>').join("");
+  const wrong = pred.findIndex((v,i) => v!==r.after_slide[i]);
+  inspect(wrong>=0 ? wrong : r.after_slide.indexOf(Math.max(...r.after_slide)));
+}
+function jump(test) {
+  const list = rows();
+  for (let i=1;i<=list.length;i++) {
+    const n = (index+i)%list.length;
+    if (test(list[n])) return show(n);
+  }
+}
+document.querySelectorAll(".overlay").forEach(el => el.onclick = e => {
+  const cell = e.target.closest(".overlay > div");
+  if (cell) inspect([...el.children].indexOf(cell));
+});
+$("errors").onclick = () => jump(r => r.correct_cells!==16);
+$("invalid").onclick = () => jump(r => !r.valid);
+$("source").onchange = () => show(0);
+$("scrub").oninput = e => show(Number(e.target.value)-1);
+$("prev").onclick = () => show(index-1);
+$("next").onclick = () => show(index+1);
+document.onkeydown = e => {
+  if (e.target.matches("input,select")) return;
+  if (e.key==="ArrowLeft") show(index-1);
+  if (e.key==="ArrowRight") show(index+1);
+};
+show(rows().reduce((best,r,i,a) => r.gain>a[best].gain ? i : best,0));
+}
+</script>
+</html>

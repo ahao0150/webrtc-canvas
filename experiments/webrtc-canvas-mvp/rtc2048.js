@@ -12,6 +12,7 @@ window.createDriver = async function (board, palette, onAction, onError) {
   const ctx = streamCanvas.getContext("2d", {alpha: false});
   let current, rev = 0;
   let telemetry, statsOwner;
+  if (info.jepa) document.querySelector(".identity h2").textContent = "JEPA · 2048";
   if (info.vlm) {
     document.querySelector(".identity h2").textContent = info.vlm;
     telemetry = document.createElement("div");

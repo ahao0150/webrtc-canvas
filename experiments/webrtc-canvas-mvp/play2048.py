@@ -26,7 +26,7 @@ def export(folder):
         shutil.copyfile(ROOT / src, folder / dest)
 
 
-def run(port, vlm=False, allow_repeat=False):
+def run(port, vlm=False, allow_repeat=False, jepa=False):
     from aiohttp import web
     from server import app, offer
     if vlm:
@@ -34,6 +34,10 @@ def run(port, vlm=False, allow_repeat=False):
         from vlm2048 import VLMPlayer
         policy = VisionModel(ROOT.parents[1] / ".runtime" / "Qwen3-VL-2B-Instruct")
         factory = partial(VLMPlayer, policy, allow_repeat=allow_repeat)
+    elif jepa:
+        from jepa2048 import JepaAgent, JepaPolicy
+        policy = JepaPolicy()
+        factory = partial(JepaAgent, policy)
     else:
         from vision2048 import GameAgent, Policy
         policy = Policy()
@@ -48,7 +52,8 @@ def run(port, vlm=False, allow_repeat=False):
         return web.FileResponse(ROOT / name, headers={"Cache-Control": "no-cache"})
 
     async def device(req):
-        return web.json_response({"name": policy.name, "vlm": "Qwen3-VL-2B" if vlm else None})
+        return web.json_response({"name": policy.name, "vlm": "Qwen3-VL-2B" if vlm else None,
+                                  "jepa": jepa})
 
     async def redirect(req):
         raise web.HTTPFound("/2048/")
@@ -71,6 +76,7 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--export", type=Path)
     mode.add_argument("--vlm", action="store_true", help="Qwen3-VL 本地连续 KV，默认端口 8766")
+    mode.add_argument("--jepa", action="store_true", help="JEPA 视觉预测，默认端口 8767")
     parser.add_argument("--allow-repeat", action="store_true", help="对照实验，始终保留全部四个模型候选动作")
     args = parser.parse_args()
     if args.allow_repeat and not args.vlm:
@@ -78,4 +84,5 @@ if __name__ == "__main__":
     if args.export:
         export(args.export)
     else:
-        run(args.port or (8766 if args.vlm else 8765), args.vlm, args.allow_repeat)
+        port = 8767 if args.jepa else (8766 if args.vlm else 8765)
+        run(args.port or port, vlm=args.vlm, allow_repeat=args.allow_repeat, jepa=args.jepa)

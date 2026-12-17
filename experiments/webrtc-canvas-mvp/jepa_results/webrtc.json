@@ -1,0 +1,25 @@
+{
+  "seed": 4097,
+  "time_s": 207.51,
+  "browser": "158.0.8127.108",
+  "stats": {
+    "video_rx": 3997,
+    "video_insert": 3997,
+    "batches": 3984,
+    "actions_sent": 1360,
+    "queue_ms_p50": 47.0,
+    "queue_ms_p95": 47.0,
+    "history_items": 128,
+    "model": {
+      "device": "NVIDIA GeForce RTX 3060",
+      "backend": "cuda",
+      "inferences": 1360,
+      "last_ms": 3.92
+    }
+  },
+  "moves": 1349,
+  "score": 25372,
+  "max_tile": 2048,
+  "device": "WebRTC · RTX 3060",
+  "over": true
+}

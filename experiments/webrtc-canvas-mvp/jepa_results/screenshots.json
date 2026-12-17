@@ -1,0 +1,49 @@
+{
+  "sha256": "9131be4d185c66020e16a0e7002edae5d5c6f1f20751d81f40b676406027b3ad",
+  "directions": [
+    "ArrowLeft",
+    "ArrowRight",
+    "ArrowUp",
+    "ArrowDown"
+  ],
+  "old": {
+    "decisions": 242,
+    "unique_boards": 234,
+    "current_cells": 3872,
+    "cells": 3872,
+    "grayscale_cells": 3161,
+    "grayscale_same_action": 93,
+    "executed_exact": 241,
+    "executed_cells": 3871,
+    "four_exact": 949,
+    "directions": 968,
+    "four_cells": 15469,
+    "four_total": 15488,
+    "changed_correct": 5729,
+    "changed_count": 5748,
+    "opposite_exact": 4,
+    "agreement": 175,
+    "valid": 242,
+    "old_valid": 234
+  },
+  "qwen": {
+    "decisions": 101,
+    "unique_boards": 79,
+    "current_cells": 1616,
+    "cells": 1616,
+    "grayscale_cells": 1286,
+    "grayscale_same_action": 37,
+    "executed_exact": 98,
+    "executed_cells": 1613,
+    "four_exact": 396,
+    "directions": 404,
+    "four_cells": 6456,
+    "four_total": 6464,
+    "changed_correct": 2238,
+    "changed_count": 2246,
+    "opposite_exact": 24,
+    "agreement": 9,
+    "valid": 101,
+    "old_valid": 79
+  }
+}

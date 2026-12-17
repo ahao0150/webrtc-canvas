@@ -4,6 +4,7 @@
 
 | 运行模式 | Windows 启动脚本 | 本机入口 |
 |---|---|---|
+| JEPA 小模型，预测四个方向滑动后的视觉表征 | `start-jepa2048.cmd` | [JEPA 视觉模型](http://127.0.0.1:8767/2048/) |
 | Qwen3-VL-2B-Instruct，连续追加画面和动作到 KV 缓存 | `start-vlm2048.cmd` | [通用视觉模型](http://127.0.0.1:8766/2048/) |
 | 2048 专用策略，按方块底色识别棋盘 | `start2048.cmd` | [专用模型](http://127.0.0.1:8765/2048/) |
 
@@ -17,9 +18,11 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install numpy==1.26.4 aiortc==1.17.2 aiohttp==3.14.5
 ```
 
-专用模型的权重随仓库提供，运行 `.\start2048.cmd` 即可。通用模型需要额外安装依赖和下载约 4.26 GB 的权重，请按照[通用模型安装说明](experiments/webrtc-canvas-mvp/README.zh-CN.md#复现)配置后运行 `.\start-vlm2048.cmd`。
+专用模型的权重随仓库提供，运行 `.\start2048.cmd` 即可。JEPA 也附带权重，额外安装 `.\.venv\Scripts\python.exe -m pip install Pillow` 后运行 `.\start-jepa2048.cmd`。通用模型需要额外安装依赖和下载约 4.26 GB 的权重，请按照[通用模型安装说明](experiments/webrtc-canvas-mvp/README.zh-CN.md#复现)配置后运行 `.\start-vlm2048.cmd`。
 
-打开对应的本机入口，点击「让模型玩」。按方向键或滑动棋盘即可手动接管。两个服务都只监听本机回环地址。
+[JEPA 实验报告](experiments/webrtc-canvas-mvp/JEPA.md)包含视觉表征、训练参数、500 局同种子对照、旧模型截图标注和复现命令。
+
+打开对应的本机入口，点击「让模型玩」。按方向键或滑动棋盘即可手动接管。三个服务都只监听本机回环地址。
 
 ## 连续视觉推理
 
