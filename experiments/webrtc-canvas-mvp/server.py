@@ -18,7 +18,7 @@ from agent import Batch, Click, Key, Media, FixtureAgent, SPOTS
 
 ROOT = Path(__file__).resolve().parent
 class Session:
-    def __init__(self, ms, delay, inject_test, factory):
+    def __init__(self, ms, delay, inject_test, factory, validator=None):
         self.pc = RTCPeerConnection(RTCConfiguration(iceServers=[]))
         self.pending = {k:deque(maxlen=32) for k in ("audio","video")}
         self.history = deque(maxlen=128)
@@ -29,6 +29,7 @@ class Session:
         self.ms, self.delay = ms, delay
         self.inject_test = inject_test
         self.agent = factory()
+        self.validate = validator or validate_action
         self.queue_age = deque(maxlen=4096)
         self.closed = False
         self.pc.on("track",lambda track: self.spawn(self.recv(track)))
@@ -81,7 +82,7 @@ class Session:
             self.history.extend((e.kind,e.pts_s,e.arrival_s) for e in events)
             self.count["batches"]+=1
             action=await self.agent.decide(Batch(tuple(events),batch_time))
-            message=validate_action(action)
+            message=self.validate(action)
             if action is None:
                 continue
             if not message:
@@ -131,7 +132,7 @@ def validate_action(action):
 async def index(req):
     return web.FileResponse(ROOT/"index.html")
 
-async def offer(req):
+async def offer(req, *, factory=None, validator=None):
     if req.headers.get("Origin") != "http://"+req.host:
         raise web.HTTPForbidden()
     b = await req.json()
@@ -142,30 +143,52 @@ async def offer(req):
         raise web.HTTPBadRequest()
     if len(req.app["sessions"]) >= 8:
         raise web.HTTPServiceUnavailable()
-    s = Session(ms,850,b.get("injectTest") is True,req.app["factory"])
+    s = Session(ms,850,factory is None and b.get("injectTest") is True,
+                factory or req.app["factory"],validator)
     try:
         await s.pc.setRemoteDescription(RTCSessionDescription(sdp=b["sdp"],type="offer"))
         await s.pc.setLocalDescription(await s.pc.createAnswer())
     except Exception:
         await s.close()
         raise web.HTTPBadRequest(text="Invalid WebRTC offer")
-    sid = next(req.app["next_id"])
-    req.app["sessions"][str(sid)] = s
-    return web.json_response(dict(id=str(sid),sdp=s.pc.localDescription.sdp,type="answer"))
+    sid = str(next(req.app["next_id"]))
+    sessions = req.app["sessions"]
+    sessions[sid] = s
+    @s.pc.on("connectionstatechange")
+    async def disconnected():
+        if s.pc.connectionState in ("failed", "closed"):
+            await finish(req.app, sid)
+    return web.json_response(dict(id=sid,sdp=s.pc.localDescription.sdp,type="answer"))
+
+def snapshot(s):
+    q = s.queue_age
+    data = dict(s.count,queue_ms_p50=round(float(np.percentile(q,50)),1) if q else None,
+        queue_ms_p95=round(float(np.percentile(q,95)),1) if q else None, history_items=len(s.history))
+    if isinstance(getattr(s.agent, "metrics", None), dict):
+        data["model"] = dict(s.agent.metrics)
+    return data
+
+async def finish(app, sid):
+    s = app["sessions"].pop(sid, None)
+    if s:
+        # 对局结束会立刻断开。只暂存最后 8 局的计数，供实测脚本读取。
+        if s.validate is not validate_action:
+            app["recent"].append((sid, snapshot(s)))
+        await s.close()
+    return bool(s)
 
 async def stats(req):
-    s = req.app["sessions"][req.match_info["id"]]
-    q = s.queue_age
-    return web.json_response(dict(s.count,queue_ms_p50=round(float(np.percentile(q,50)),1) if q else None,
-        queue_ms_p95=round(float(np.percentile(q,95)),1) if q else None, history_items=len(s.history)))
+    sid = req.match_info["id"]
+    s = req.app["sessions"].get(sid)
+    data = snapshot(s) if s else dict(req.app["recent"]).get(sid)
+    if data is None:
+        raise web.HTTPNotFound()
+    return web.json_response(data)
 
 async def end(req):
     if req.headers.get("Origin") != "http://"+req.host:
         raise web.HTTPForbidden()
-    s = req.app["sessions"].pop(req.match_info["id"],None)
-    if s:
-        await s.close()
-    return web.json_response({"closed":bool(s)})
+    return web.json_response({"closed":await finish(req.app, req.match_info["id"])})
 
 async def cleanup(app):
     await asyncio.gather(*(s.close() for s in app["sessions"].values()))
@@ -173,6 +196,7 @@ async def cleanup(app):
 def app(factory=FixtureAgent):
     a = web.Application(client_max_size=131072)
     a["sessions"], a["next_id"], a["factory"] = {}, count(), factory
+    a["recent"] = deque(maxlen=8)
     a.add_routes([web.get("/",index),web.post("/offer",offer),web.get("/stats/{id}",stats),web.post("/end/{id}",end)])
     a.on_shutdown.append(cleanup)
     return a

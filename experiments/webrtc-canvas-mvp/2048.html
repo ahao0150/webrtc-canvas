@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#def5ff">
+  <title>2048 · 视觉对局</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="2048.css">
+  <script defer src="board2048.js"></script>
+  <script defer src="driver2048.js"></script>
+  <script defer src="game2048.js"></script>
+</head>
+<body>
+  <svg class="scenery" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <g id="cloud" shape-rendering="crispEdges">
+        <path fill="#bae4f2" d="M0 25h6v-6h9v-7h8V6h19v6h6v7h12v6h6v6H0z"/>
+        <path fill="white" d="M0 24v-5h6v-6h9V7h8V1h19v6h6v8h12v5h6v6H0z"/>
+        <path fill="#e6f8ff" d="M12 22h9v-4h10v4h12v4H12zm30-10h6v4h-6z"/>
+      </g>
+    </defs>
+    <use href="#cloud" transform="scale(2.2)" x="3%" y="5%"/>
+    <use href="#cloud" transform="scale(1.4)" x="23%" y="3%"/>
+    <use href="#cloud" transform="scale(2.7)" x="30%" y="5%"/>
+    <use href="#cloud" transform="scale(1.5)" x="-1%" y="36%"/>
+    <use href="#cloud" transform="scale(1.5)" x="61%" y="32%"/>
+  </svg>
+  <svg class="land" aria-hidden="true" preserveAspectRatio="none" viewBox="0 0 480 56" shape-rendering="crispEdges">
+    <path fill="#abe9df" d="M0 11h10V7h10V3h20v4h9v5h7v5h9v4h8v4h7v5h18v-6h12v-4h24v4h13v5h8v5h11v4h146v-4h21v-6h19v-5h17v-6h24v6h12v4h9v4h13v-6h9v-6h9v-6h10V9h21v4h8v5h9v38H0z"/>
+    <path fill="#70d6c3" d="M0 22h10v5h7v4h23v-4h12v-4h14v4h10v4h8v5h24v5h48v5h161v-5h30v-5h33v-6h17v-5h22v4h8v5h18v-4h11v-4h10v-5h14v35H0z"/>
+    <path fill="#46bca8" d="M0 35h16v6h22v4h38v-4h20v-3h24v6h14v4h59v-3h40v4h86v-4h29v-5h34v5h30v-5h44v-6h24v22H0z"/>
+    <path fill="#9de494" d="M0 49h480v7H0z"/>
+    <path stroke="#349e91" stroke-width="2" d="M0 49h480"/>
+    <path fill="#72ca90" d="M0 54h48v-2h18v2h23v2H0zm101 0h35v-2h7v2h81v2H101zm149 0h54v-2h27v2h60v-2h15v2h74v2H250z"/>
+    <defs>
+      <g id="flower">
+        <path fill="#218e7c" d="M0 0v8h2V3h3V1H2V0zm0 4h-3V2h-2v3h2v1h3z"/>
+        <path fill="#fff8e5" d="M0-6h2v2h2v2H2v2H0v-2h-2v-2h2z"/>
+        <path fill="#ffbd36" d="M0-4h2v2H0z"/>
+      </g>
+    </defs>
+    <use href="#flower" x="31" y="41"/><use href="#flower" x="63" y="44"/>
+    <use href="#flower" x="413" y="44"/><use href="#flower" x="448" y="42"/>
+  </svg>
+
+  <main>
+    <header>
+      <h1 aria-label="2048">
+        <svg viewBox="0 0 133 40" aria-hidden="true" shape-rendering="crispEdges">
+          <defs>
+            <path id="numbers" fill-rule="evenodd" d="M0 5h4V1h18v4h4v13h-4v4H8v4h18v7H0V19h4v-4h14V8H8v4H0z
+              M31 5h4V1h18v4h4v24h-4v4H35v-4h-4zM39 8v18h10V8z
+              M62 1h8v15h9V1h8v32h-8V23H62z
+              M92 5h4V1h18v4h4v10h-4v4h4v10h-4v4H96v-4h-4V19h4v-4h-4zM100 8v6h10V8zm0 12v6h10v-6z"/>
+          </defs>
+          <use href="#numbers" fill="#1eaa95" y="4"/>
+          <use href="#numbers" fill="#142e49"/>
+          <path fill="#ffa62e" d="M124 1h3v4h4v3h-4v4h-3V8h-4V5h4z"/>
+          <path fill="#27c4a7" d="M126 17h2v2h2v2h-2v2h-2v-2h-2v-2h2z"/>
+        </svg>
+      </h1>
+      <p>合并相同数字，<span>拼出 <b>2048</b>！</span></p>
+    </header>
+    <section class="arena" aria-label="2048 棋盘">
+      <div class="scores">
+        <div class="stat">
+          <span>得分</span><strong id="score">0</strong>
+          <i id="gain"></i>
+        </div>
+        <div class="stat">
+          <span><svg viewBox="0 0 16 16" aria-hidden="true">
+            <path fill="#152e49" d="M3 1h10v1h3v5h-2v2h-2v1h-2v2h2v1h1v2H3v-2h1v-1h2v-2H4V9H2V7H0V2h3z"/>
+            <path fill="#ffbd31" d="M4 2h8v5h-1v2H9v1H7V9H5V7H4zm3 8h2v3H7zm-2 3h6v1H5zM1 3h2v3H1zm12 0h2v3h-2z"/>
+            <path fill="#fff6b3" d="M5 3h2v4H5z"/>
+          </svg>最高分</span><strong id="best">0</strong>
+        </div>
+        <button id="reset" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 1.9 6.2M4 5v6h6"/></svg>新一局
+        </button>
+      </div>
+      <div class="cabinet">
+        <canvas id="board" width="640" height="640" tabindex="0" aria-label="2048"></canvas>
+        <div id="over" hidden><strong>本局结束</strong><span id="summary"></span><button id="again">再来一局</button></div>
+      </div>
+      <div class="below">
+        <div><span id="moves">0</span> 步</div>
+        <span class="help">方向键或滑动操作</span>
+      </div>
+    </section>
+    <section class="controls" aria-label="模型控制">
+      <div class="identity">
+        <svg class="bot" viewBox="0 0 36 32" aria-hidden="true" shape-rendering="crispEdges">
+          <path fill="#142e49" d="M15 0h6v5h-2v2h10v2h2v5h3v2h2v7h-2v2h-4v2h-3v2h-3v3h-5v-3h-3v3h-5v-3H8v-2H5v-2H2v-2H0v-7h2v-2h3V9h2V7h10V5h-2z"/>
+          <path fill="#ffb733" d="M16 1h4v3h-4zM2 17h3v6H2zm29 0h3v6h-3z"/>
+          <path fill="#24cdae" d="M7 11h2V9h18v2h2v14h-2v2H9v-2H7z"/>
+          <path fill="#b4fff1" d="M9 9h18v2H9zm-2 2h2v4H7z"/>
+          <path fill="#142e49" d="M9 15h2v-2h14v2h2v7h-2v2H11v-2H9z"/>
+          <path class="eyes" fill="#91ffe3" d="M13 16h3v5h-3zm7 0h3v5h-3z"/>
+        </svg>
+        <div><h2>视觉模型</h2><span id="device">加载中…</span></div>
+        <span id="status" role="status">待命</span>
+      </div>
+      <button id="toggle" class="primary" disabled><span class="symbol"></span><span id="action">让模型玩</span></button>
+      <div class="speed" role="group" aria-label="模型速度">
+        <button data-speed="1050" aria-pressed="false">慢速</button>
+        <button data-speed="480" aria-pressed="true">标准</button>
+        <button data-speed="135" aria-pressed="false">快速</button>
+      </div>
+      <div class="history"><span>最近动作</span><div id="history"></div></div>
+      <p id="error" role="alert" hidden></p>
+    </section>
+  </main>
+</body>
+</html>
